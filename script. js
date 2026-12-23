@@ -1,0 +1,117 @@
+const $ = (id) => document.getElementById(id);
+const views = {
+  chat: "chatView", video: "videoView", website: "websiteView",
+  automation: "automationView", templates: "templatesView"
+};
+let selectedFile = null;
+
+function showToast(message) {
+  const toast = $("toast");
+  toast.textContent = message;
+  toast.classList.add("show");
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(() => toast.classList.remove("show"), 2400);
+}
+
+function switchView(name) {
+  Object.values(views).forEach(id => $(id).classList.remove("active-view"));
+  $(views[name]).classList.add("active-view");
+  document.querySelectorAll(".nav-item").forEach(btn => btn.classList.toggle("active", btn.dataset.view === name));
+  $("pageName").textContent = ({chat:"AI Chat",video:"Video Studio",website:"Website Builder",automation:"Automations",templates:"Templates"})[name];
+  $("sidebar").classList.remove("open");
+}
+
+document.querySelectorAll(".nav-item").forEach(btn => btn.addEventListener("click", () => switchView(btn.dataset.view)));
+$("menuBtn").addEventListener("click", () => $("sidebar").classList.toggle("open"));
+$("newChatBtn").addEventListener("click", () => {
+  $("messages").innerHTML = `<div class="assistant-message"><div class="message-avatar">N</div><div class="message-bubble"><b>New workspace ready.</b><p>What would you like to work on?</p></div></div>`;
+  switchView("chat");
+  $("promptInput").focus();
+});
+
+function addMessage(text, type) {
+  const row = document.createElement("div");
+  row.className = type === "user" ? "user-message" : "assistant-message";
+  if (type === "assistant") {
+    const avatar = document.createElement("div");
+    avatar.className = "message-avatar";
+    avatar.textContent = "N";
+    row.appendChild(avatar);
+  }
+  const bubble = document.createElement("div");
+  bubble.className = "message-bubble";
+  bubble.textContent = text;
+  row.appendChild(bubble);
+  $("messages").appendChild(row);
+  $("messages").scrollTop = $("messages").scrollHeight;
+}
+
+function demoReply(prompt) {
+  const p = prompt.toLowerCase();
+  if (p.includes("video") || p.includes("youtube")) return "Here’s a useful starting plan:\n1. Open with a clear hook.\n2. Explain the main idea in 3 short sections.\n3. Add original visuals or B-roll that support each point.\n4. End with a simple next step for viewers.\n\nThis is a sample response. Connect a trusted AI API on a secure backend to enable real AI answers.";
+  if (p.includes("website")) return "Website outline:\n• Home — clear headline and primary action\n• About — explain the project\n• Features — show what the product is planned to do\n• Contact — provide a safe contact method\n\nThis is a demo outline, not a generated live website.";
+  if (p.includes("workflow") || p.includes("automation")) return "Suggested workflow:\n1. Collect the task and required files.\n2. Prepare a draft.\n3. Review the result manually.\n4. Approve and complete the action.\n\nExternal accounts are not connected in this prototype.";
+  return "Thanks for your message! This NEXUS prototype demonstrates the interface only. Real AI chat requires connecting an AI service through a secure server-side API. Never put secret API keys in public website files.";
+}
+
+$("chatForm").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const prompt = $("promptInput").value.trim();
+  if (!prompt && !selectedFile) return;
+  if (selectedFile) addMessage("Attached file: " + selectedFile.name, "user");
+  if (prompt) addMessage(prompt, "user");
+  $("promptInput").value = "";
+  const reply = demoReply(prompt || "Please review my attachment.");
+  setTimeout(() => addMessage(reply, "assistant"), 450);
+});
+
+$("fileInput").addEventListener("change", (event) => {
+  selectedFile = event.target.files[0] || null;
+  $("attachmentPreview").textContent = selectedFile ? "Attached: " + selectedFile.name + " (preview only)" : "";
+  if (selectedFile) showToast("File selected. This demo does not upload it to a server.");
+});
+
+document.querySelectorAll(".quick-card").forEach(btn => btn.addEventListener("click", () => {
+  switchView("chat");
+  $("promptInput").value = btn.dataset.prompt;
+  $("promptInput").focus();
+}));
+document.querySelectorAll(".template-card").forEach(btn => btn.addEventListener("click", () => {
+  switchView("chat");
+  $("promptInput").value = btn.dataset.template;
+  $("promptInput").focus();
+}));
+
+$("makeVideoPrompt").addEventListener("click", () => {
+  const idea = $("videoIdea").value.trim();
+  if (!idea) return showToast("Please describe your video idea first.");
+  $("videoOutput").textContent = `Create an original ${$("videoRatio").value} video in a ${$("videoStyle").value.toLowerCase()} style.\n\nConcept: ${idea}\n\nDirection: Use clear subject framing, natural movement, consistent lighting, smooth camera motion, and a coherent beginning, middle, and ending. Avoid brand logos, copyrighted characters, and on-screen text unless supplied separately.\n\nNote: This creates a text prompt only; it does not render a video.`;
+});
+
+$("makeSitePlan").addEventListener("click", () => {
+  const idea = $("siteIdea").value.trim();
+  if (!idea) return showToast("Please describe your website first.");
+  $("siteOutput").textContent = `Starter website plan\n\nProject: ${idea}\n\n1. Home page — concise headline, short introduction, primary action.\n2. About — purpose, audience, and background.\n3. Features or Services — clear cards describing the offering.\n4. Contact — safe contact option and relevant links.\n\nDesign: mobile-first layout, accessible contrast, readable typography, and simple navigation.\n\nThis is an outline only.`;
+});
+
+$("voiceBtn").addEventListener("click", () => {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) return showToast("Voice input is not supported in this browser. Try Chrome.");
+  const recognition = new SpeechRecognition();
+  recognition.lang = "en-US";
+  recognition.interimResults = false;
+  recognition.onresult = event => {
+    $("promptInput").value += ( $("promptInput").value ? " " : "" ) + event.results[0][0].transcript;
+    $("promptInput").focus();
+  };
+  recognition.onerror = () => showToast("Voice input could not start. Check microphone permission.");
+  recognition.start();
+  showToast("Listening…");
+});
+
+$("promptInput").addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    $("chatForm").requestSubmit();
+  }
+});
